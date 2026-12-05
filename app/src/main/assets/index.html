@@ -163,7 +163,7 @@ window.playChime = function() {
       osc.connect(gain);
       gain.connect(ctx.destination);
       var t = ctx.currentTime + note.start;
-      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.setValueAtTime(1.0, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
       osc.start(t);
       osc.stop(t + 0.8);
