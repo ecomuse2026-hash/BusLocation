@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>バス位置情報</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0f172a; color: #f1f5f9;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    padding: 1.2vh 1.5vw;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+  }
+  #error-banner {
+    display: none; background: #7f1d1d; color: #fff;
+    padding: 0.5vh 1vw; border-radius: 4px;
+    margin-bottom: 0.8vh; font-size: 1.4vw;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
+  }
+  .header {
+    -webkit-flex-shrink: 0; flex-shrink: 0;
+    font-size: 2.2vw; color: #38bdf8; margin-bottom: 1vh;
+  }
+  .header .updated { font-size: 1.8vw; color: #94a3b8; margin-left: 0.8vw; }
+  .quad-grid {
+    -webkit-flex: 1 1 0; flex: 1 1 0;
+    min-height: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    gap: 1.2vh;
+  }
+  .quad {
+    background: #1e293b; border-radius: 1vw;
+    padding: 1.2vh 1.5vw;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    min-height: 0;
+    -webkit-flex: 1 1 calc(50% - 0.6vh); flex: 1 1 calc(50% - 0.6vh);
+    max-width: calc(50% - 0.6vh);
+  }
+  .quad-title {
+    -webkit-flex-shrink: 0; flex-shrink: 0;
+    font-weight: bold; margin-bottom: 0.4vh;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .quad-title .dest-main { font-size: 3.2vw; }
+  .quad-title .dest-note { font-size: 1.6vw; color: #94a3b8; font-weight: normal; margin-left: 0.3vw; }
+  .quad-rows {
+    -webkit-flex: 1 1 0; flex: 1 1 0;
+    min-height: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+  }
+  .bus-row {
+    -webkit-flex: 1 1 0; flex: 1 1 0;
+    min-height: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    border-bottom: 1px solid #334155;
+    overflow: hidden;
+  }
+  .bus-row.last { border-bottom: none; }
+  .bus-row.empty-row { border-bottom: 1px solid #1e293b; }
+  .bus-row.last.empty-row { border-bottom: none; }
+  .bus-row.first .bus-time { font-size: 3.2vw; font-weight: bold; white-space: nowrap; }
+  .bus-row.first .bus-status { font-size: 2.0vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
+  .bus-row.second .bus-time,
+  .bus-row.third  .bus-time { font-size: 2.2vw; font-weight: bold; white-space: nowrap; }
+  .bus-row.second .bus-status,
+  .bus-row.third  .bus-status { font-size: 1.8vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
+  .highlight { color: #facc15 !important; font-weight: bold !important; }
+  .departed  { color: #475569 !important; }
+  .msg-row {
+    -webkit-flex: 1 1 0; flex: 1 1 0;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    font-size: 1.6vw;
+  }
+  .msg-row.empty    { color: #94a3b8; }
+  .msg-row.finished { color: #475569; }
+  .notice {
+    -webkit-flex-shrink: 0; flex-shrink: 0;
+    margin-top: 1vh; font-size: 1.3vw; line-height: 1.7; color: #64748b;
+  }
+  #arrival-screen {
+    display: none; position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #22c55e; color: #052e16; text-align: center;
+  }
+  #arrival-screen.show { display: block; }
+  #arrival-inner {
+    position: absolute; top: 50%; left: 0; right: 0;
+    -webkit-transform: translateY(-50%); transform: translateY(-50%);
+  }
+  #arrival-screen .big-time { font-size: 14vw; font-weight: 900; line-height: 1; }
+  #arrival-screen .big-dest { font-size: 8vw; font-weight: 800; margin: 2vh 0 1vh; }
+  #arrival-screen .msg      { font-size: 5vw; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="error-banner"></div>
+  <div class="header" id="header">バス位置情報</div>
+  <div class="quad-grid" id="quad-grid">
+    <div class="quad"><div class="quad-title"><span class="dest-main">市民病院行き</span><span class="dest-note">(一宮駅にとまります)</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
+    <div class="quad"><div class="quad-title"><span class="dest-main">一宮駅行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
+    <div class="quad"><div class="quad-title"><span class="dest-main">木曽川庁舎行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
+    <div class="quad"><div class="quad-title"><span class="dest-main">尾西庁舎行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
+  </div>
+  <div class="notice">
+    <div>・道路状況や通信状況などにより正確に表示されない場合があります。あくまで目安としてご利用ください。</div>
+    <div>・車載機器の状態などにより運行状況が案内されないことがあります。（*****で表示されます）</div>
+  </div>
+</div>
+
+<div id="arrival-screen">
+  <div id="arrival-inner">
+    <div class="big-time" id="arr-time"></div>
+    <div class="big-dest" id="arr-dest">行き</div>
+    <div class="msg">バスが到着しました</div>
+  </div>
+</div>
+
+<script>
+var ROUTE_CONFIG = [
+  { src: "A", match: "市民病院",   label: "市民病院行き",   note: "(一宮駅にとまります)" },
+  { src: "A", match: "一宮駅",     label: "一宮駅行き",     note: null },
+  { src: "A", match: "木曽川庁舎", label: "木曽川庁舎行き", note: null },
+  { src: "B", match: "尾西庁舎",   label: "尾西庁舎行き",   note: null }
+];
+var MAX_ROWS = 3;
+var ARRIVAL_KEYWORDS = ["到着", "只今"];
+var NEAR_STOP_THRESHOLD = 0;
+var ROW_CLASSES = ["first", "second", "third"];
+
+var audioCtx = null;
+function getAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+
+window.playChime = function() {
+  try {
+    var ctx = getAudioContext();
+    var notes = [
+      { freq: 659.25, start: 0.0 },
+      { freq: 523.25, start: 0.6 }
+    ];
+    notes.forEach(function(note) {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = note.freq;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      var t = ctx.currentTime + note.start;
+      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      osc.start(t);
+      osc.stop(t + 0.8);
+    });
+  } catch(e) {}
+};
+
+var pulseToggle = false;
+setInterval(function() {
+  var els = document.querySelectorAll(".pulsing");
+  if (els.length === 0) return;
+  pulseToggle = !pulseToggle;
+  var color = pulseToggle ? "#ffffff" : "#facc15";
+  for (var i = 0; i < els.length; i++) {
+    els[i].style.setProperty("color", color, "important");
+  }
+}, 1000);
+
+function isDeparted(status) {
+  return !!status && status.indexOf("発車済") !== -1;
+}
+function isWaiting(status) {
+  return !!status && status.indexOf("発車待ち") !== -1;
+}
+function isArrivalStatus(status) {
+  if (!status) return false;
+  for (var i = 0; i < ARRIVAL_KEYWORDS.length; i++) {
+    if (status.indexOf(ARRIVAL_KEYWORDS[i]) !== -1) return true;
+  }
+  var m = status.match(/^(\d+)[\u3064\u500b]\u524d\u3092\u767a\u8eca/);
+  return m ? parseInt(m[1], 10) <= NEAR_STOP_THRESHOLD : false;
+}
+function escapeHtml(str) {
+  return String(str == null ? "" : str).replace(/[&<>"']/g, function(s) {
+    return { "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[s];
+  });
+}
+function nowHHMM() {
+  var c = new Date();
+  var h = c.getHours(), m = c.getMinutes();
+  return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+}
+
+function render(stopsData) {
+  var srcMap = {};
+  for (var i = 0; i < stopsData.length; i++) srcMap[stopsData[i].id] = stopsData[i];
+
+  var updateTime = (srcMap["A"] && srcMap["A"].updateTime)
+    || (srcMap["B"] && srcMap["B"].updateTime) || "";
+  document.getElementById("header").innerHTML = "バス位置情報"
+    + (updateTime ? '<span class="updated">[' + escapeHtml(updateTime) + '現在]</span>' : "");
+
+  var areaBusList = [];
+  for (var r = 0; r < ROUTE_CONFIG.length; r++) {
+    var srcBuses = (srcMap[ROUTE_CONFIG[r].src] && srcMap[ROUTE_CONFIG[r].src].buses) || [];
+    var matched = [];
+    for (var b = 0; b < srcBuses.length; b++) {
+      if ((srcBuses[b].destination || "").indexOf(ROUTE_CONFIG[r].match) !== -1) {
+        matched.push(srcBuses[b]);
+      }
+    }
+    matched.sort(function(a, b2) {
+      return a.depTime < b2.depTime ? -1 : a.depTime > b2.depTime ? 1 : 0;
+    });
+    areaBusList.push(matched.slice(0, MAX_ROWS));
+  }
+
+  var now = nowHHMM();
+
+  var hasPastUndeparted = false;
+  for (var r2 = 0; r2 < areaBusList.length; r2++) {
+    for (var b2 = 0; b2 < areaBusList[r2].length; b2++) {
+      var bus2 = areaBusList[r2][b2];
+      if (bus2.depTime < now && !isDeparted(bus2.status)) {
+        hasPastUndeparted = true;
+        break;
+      }
+    }
+    if (hasPastUndeparted) break;
+  }
+
+  var nextTime = null;
+  if (!hasPastUndeparted) {
+    for (var r3 = 0; r3 < areaBusList.length; r3++) {
+      for (var b3 = 0; b3 < areaBusList[r3].length; b3++) {
+        var bus3 = areaBusList[r3][b3];
+        if (!isDeparted(bus3.status) && bus3.depTime >= now) {
+          if (nextTime === null || bus3.depTime < nextTime) nextTime = bus3.depTime;
+        }
+      }
+    }
+  }
+
+  var arrivingBus = null;
+  var arrivingLabel = null;
+  var grid = document.getElementById("quad-grid");
+  grid.innerHTML = "";
+
+  for (var r4 = 0; r4 < ROUTE_CONFIG.length; r4++) {
+    var route = ROUTE_CONFIG[r4];
+    var buses = areaBusList[r4];
+
+    for (var b4 = 0; b4 < buses.length; b4++) {
+      if (!arrivingBus && isArrivalStatus(buses[b4].status)) {
+        arrivingBus = buses[b4];
+        arrivingLabel = route.label;
+      }
+    }
+
+    var quad = document.createElement("div");
+    quad.className = "quad";
+
+    var title = document.createElement("div");
+    title.className = "quad-title";
+    title.innerHTML = '<span class="dest-main">' + escapeHtml(route.label) + '</span>'
+      + (route.note ? '<span class="dest-note">' + escapeHtml(route.note) + '</span>' : "");
+    quad.appendChild(title);
+
+    var rowsWrap = document.createElement("div");
+    rowsWrap.className = "quad-rows";
+
+    var finished = srcMap[route.src] && srcMap[route.src].finished;
+
+    if (buses.length === 0) {
+      var msgDiv = document.createElement("div");
+      msgDiv.className = finished ? "msg-row finished" : "msg-row empty";
+      msgDiv.textContent = finished
+        ? "本日の運行を終了しております。"
+        : "現在、運行情報がありません";
+      rowsWrap.appendChild(msgDiv);
+      for (var e = 0; e < 2; e++) {
+        var emptyRow = document.createElement("div");
+        emptyRow.className = "bus-row empty-row" + (e === 1 ? " last" : "");
+        rowsWrap.appendChild(emptyRow);
+      }
+    } else {
+      for (var b5 = 0; b5 < MAX_ROWS; b5++) {
+        var row = document.createElement("div");
+        var rowClass = "bus-row " + ROW_CLASSES[b5] + (b5 === MAX_ROWS - 1 ? " last" : "");
+
+        if (b5 >= buses.length) {
+          row.className = rowClass + " empty-row";
+          rowsWrap.appendChild(row);
+          continue;
+        }
+
+        var bus5 = buses[b5];
+        var dep = isDeparted(bus5.status);
+        var hl = !dep && (
+          isWaiting(bus5.status)
+          || bus5.depTime < now
+          || bus5.depTime === nextTime
+        );
+        var pulse = bus5.shouldPulse === true;
+
+        row.className = rowClass;
+
+        var timeEl = document.createElement("span");
+        timeEl.className = "bus-time"
+          + (dep ? " departed" : hl ? " highlight" : "")
+          + (pulse ? " pulsing" : "");
+        timeEl.textContent = bus5.depTime;
+
+        var statusEl = document.createElement("span");
+        statusEl.className = "bus-status"
+          + (hl ? " highlight" : "")
+          + (pulse ? " pulsing" : "");
+        statusEl.textContent = bus5.status || "";
+
+        row.appendChild(timeEl);
+        row.appendChild(statusEl);
+        rowsWrap.appendChild(row);
+      }
+    }
+
+    var pulsingEls = rowsWrap.querySelectorAll(".pulsing");
+    if (pulsingEls.length > 0) {
+      var currentColor = pulseToggle ? "#ffffff" : "#facc15";
+      for (var p = 0; p < pulsingEls.length; p++) {
+        pulsingEls[p].style.setProperty("color", currentColor, "important");
+      }
+    }
+
+    quad.appendChild(rowsWrap);
+    grid.appendChild(quad);
+  }
+
+  updateArrivalScreen(arrivingBus, arrivingLabel);
+}
+
+function updateArrivalScreen(bus, label) {
+  var screen = document.getElementById("arrival-screen");
+  if (bus) {
+    document.getElementById("arr-time").textContent = bus.depTime + "発";
+    document.getElementById("arr-dest").textContent = label || (bus.destination + "行き");
+    screen.className = "show";
+  } else {
+    screen.className = "";
+  }
+}
+
+window.updateBusData = function(jsonStr) {
+  try {
+    document.getElementById("error-banner").style.display = "none";
+    render(JSON.parse(jsonStr));
+  } catch(e) {
+    var el = document.getElementById("error-banner");
+    if (el) { el.style.display = "block"; el.textContent = "描画エラー: " + (e.message || e); }
+  }
+};
+
+window.updateError = function(msg) {
+  var el = document.getElementById("error-banner");
+  el.style.display = "block";
+  el.textContent = "更新エラー: " + msg;
+};
+</script>
+</body>
+</html>
