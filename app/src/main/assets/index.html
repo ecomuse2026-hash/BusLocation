@@ -169,13 +169,6 @@ window.playChime = function() {
       osc.stop(t + 0.8);
     });
   } catch(e) {}
-  try {
-    setTimeout(function() {
-      var utter = new SpeechSynthesisUtterance("まもなく「市民病院行き」バスの発車時刻です。「いちのみや駅行き」バスの発車時刻です。「木曽川庁舎行き」バスの発車時刻です。「びさい庁舎行き」バスの発車時刻です。");
-      utter.lang = "ja-JP";
-      window.speechSynthesis.speak(utter);
-    }, 1200);
-  } catch(e) {}
 };
 
 var pulseToggle = false;
