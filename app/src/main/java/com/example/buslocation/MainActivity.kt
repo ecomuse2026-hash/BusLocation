@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,6 +18,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -36,6 +38,9 @@ class MainActivity : Activity() {
 
     @Volatile private var nextBusHHMM: String? = null
     private val pulsingKeys = mutableSetOf<String>()
+
+    private lateinit var tts: TextToSpeech
+    private var ttsReady = false
 
     private val busPattern: Pattern = Pattern.compile(
         "\u5b9a\u523b[\uff1a:]\\s*(\\d{2}:\\d{2})\\s*(.+?)\\s*\u7cfb\u7d71[\uff1a:]\\s*\\[([^\\]]+)\\]\\s*\u884c\u5148[\uff1a:]\\s*(.+?)(?=\u5b9a\u523b[\uff1a:]|\\z)",
@@ -68,6 +73,13 @@ class MainActivity : Activity() {
         webView.settings.domStorageEnabled = true
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
 
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts.language = Locale.JAPAN
+                ttsReady = true
+            }
+        }
+
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -85,6 +97,7 @@ class MainActivity : Activity() {
         executor.shutdownNow()
         webView.stopLoading()
         webView.destroy()
+        tts.shutdown()
         super.onDestroy()
     }
 
@@ -190,6 +203,16 @@ class MainActivity : Activity() {
                         webView.evaluateJavascript(
                             "window.playChime && window.playChime();", null
                         )
+                        if (ttsReady) {
+                            handler.postDelayed({
+                                tts.speak(
+                                    "まもなく「市民病院行き」の発車時刻です。このバスは一宮駅にとまります。「一宮駅行き」の発車時刻です。「木曽川庁舎行き」の発車時刻です。「びさい庁舎行き」の発車時刻です。",
+                                    TextToSpeech.QUEUE_FLUSH,
+                                    null,
+                                    null
+                                )
+                            }, 1200)
+                        }
                     }
                 }
             } catch (t: Throwable) {
