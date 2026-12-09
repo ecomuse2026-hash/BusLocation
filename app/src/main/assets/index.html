@@ -47,10 +47,10 @@
   }
   .quad-title {
     -webkit-flex-shrink: 0; flex-shrink: 0;
-    font-weight: bold; margin-bottom: 0.4vh;
+    font-weight: bold; margin-bottom: 0.4vh; line-height: 1.1;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .quad-title .dest-main { font-size: 6.4vw; }
+  .quad-title .dest-main { font-size: 5.8vw; }
   .quad-title .dest-note { font-size: 1.6vw; color: #94a3b8; font-weight: normal; margin-left: 0.3vw; }
   .quad-rows {
     -webkit-flex: 1 1 0; flex: 1 1 0;
@@ -60,7 +60,7 @@
   }
   .bus-row {
     -webkit-flex: 1 1 0; flex: 1 1 0;
-    min-height: 0;
+    min-height: 0; line-height: 1.1;
     display: -webkit-flex; display: flex;
     -webkit-align-items: center; align-items: center;
     border-bottom: 1px solid #334155;
@@ -69,10 +69,10 @@
   .bus-row.last { border-bottom: none; }
   .bus-row.empty-row { border-bottom: 1px solid #1e293b; }
   .bus-row.last.empty-row { border-bottom: none; }
-  .bus-row.first .bus-time { font-size: 5.4vw; font-weight: bold; white-space: nowrap; }
-  .bus-row.first .bus-status { font-size: 3.4vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
-  .bus-row.second .bus-time { font-size: 4.4vw; font-weight: bold; white-space: nowrap; }
-  .bus-row.second .bus-status { font-size: 2.8vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
+  .bus-row.first .bus-time { font-size: 6.0vw; font-weight: bold; white-space: nowrap; }
+  .bus-row.first .bus-status { font-size: 3.8vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
+  .bus-row.second .bus-time { font-size: 5.0vw; font-weight: bold; white-space: nowrap; }
+  .bus-row.second .bus-status { font-size: 3.2vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
   .highlight { color: #facc15 !important; font-weight: bold !important; }
   .departed  { color: #475569 !important; }
   .msg-row {
@@ -107,7 +107,7 @@
   <div id="error-banner"></div>
   <div class="header" id="header">バス位置情報</div>
   <div class="quad-grid" id="quad-grid">
-    <div class="quad"><div class="quad-title"><span class="dest-main">市民病院行き</span><span class="dest-note">(一宮駅にとまります)</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
+    <div class="quad"><div class="quad-title"><span class="dest-main">市民病院行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
     <div class="quad"><div class="quad-title"><span class="dest-main">一宮駅行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
     <div class="quad"><div class="quad-title"><span class="dest-main">木曽川庁舎行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
     <div class="quad"><div class="quad-title"><span class="dest-main">尾西庁舎行き</span></div><div class="quad-rows"><div class="msg-row empty">読み込み中...</div></div></div>
@@ -128,7 +128,7 @@
 
 <script>
 var ROUTE_CONFIG = [
-  { src: "A", match: "市民病院",   label: "市民病院行き",   note: "(一宮駅にとまります)" },
+  { src: "A", match: "市民病院",   label: "市民病院行き",   note: null },
   { src: "A", match: "一宮駅",     label: "一宮駅行き",     note: null },
   { src: "A", match: "木曽川庁舎", label: "木曽川庁舎行き", note: null },
   { src: "B", match: "尾西庁舎",   label: "尾西庁舎行き",   note: null }
