@@ -206,7 +206,7 @@ class MainActivity : Activity() {
                         if (ttsReady) {
                             handler.postDelayed({
                                 tts.speak(
-                                    "まもなく「市民病院行き」の発車時刻です。このバスは一宮駅にとまります。「一宮駅行き」の発車時刻です。「木曽川庁舎行き」の発車時刻です。「びさい庁舎行き」の発車時刻です。",
+                                    "まもなく、市民病院行きの発車時刻です。このバスは一宮駅にとまります。一宮駅行きの、発車時刻です。木曽川庁舎行きの発車時刻です。びさい庁舎行きの発車時刻です。",
                                     TextToSpeech.QUEUE_FLUSH,
                                     null,
                                     null
