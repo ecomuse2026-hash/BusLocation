@@ -53,6 +53,19 @@ class MainActivity : Activity() {
     private val scriptRegex = Regex("(?is)<script.*?</script>")
     private val styleRegex  = Regex("(?is)<style.*?</style>")
 
+    // 行き先ごとの案内文（該当しない行き先はチャイムのみ）
+    private fun announcementFor(destination: String): String? = when {
+        destination.contains("市民病院") ->
+            "まもなく、市民病院行きの、発車時刻です。このバスは一宮駅にとまります。"
+        destination.contains("一宮駅") ->
+            "まもなく、一宮駅行きの、発車時刻です。"
+        destination.contains("木曽川庁舎") ->
+            "まもなく、木曽川庁舎行きの、発車時刻です。"
+        destination.contains("尾西庁舎") ->
+            "まもなく、びさい庁舎行きの、発車時刻です。"
+        else -> null
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,6 +165,7 @@ class MainActivity : Activity() {
                 var minTime: String? = null
                 val currentKeys = mutableSetOf<String>()
                 var chimeNeeded = false
+                val announcements = linkedSetOf<String>()
 
                 for (res in listOf(resultA, resultB)) {
                     val buses = res.optJSONArray("buses") ?: continue
@@ -178,7 +192,10 @@ class MainActivity : Activity() {
                         when {
                             isDeparted -> pulsingKeys.remove(key)
                             isWaiting || secondsUntil <= 60 -> {
-                                if (!pulsingKeys.contains(key)) chimeNeeded = true
+                                if (!pulsingKeys.contains(key)) {
+                                    chimeNeeded = true
+                                    announcementFor(destination)?.let { announcements.add(it) }
+                                }
                                 pulsingKeys.add(key)
                             }
                         }
@@ -203,15 +220,15 @@ class MainActivity : Activity() {
                         webView.evaluateJavascript(
                             "window.playChime && window.playChime();", null
                         )
-                        if (ttsReady) {
+                        if (ttsReady && announcements.isNotEmpty()) {
+                            // チャイム（約1.4秒）が終わってから、各案内を2回ずつ読み上げ
                             handler.postDelayed({
-                                tts.speak(
-                                    "まもなく、市民病院行きの、発車時刻です。このバスは一宮駅にとまります。一宮駅行きの、発車時刻です。木曽川庁舎行きの、発車時刻です。びさい庁舎行きの、発車時刻です。",
-                                    TextToSpeech.QUEUE_FLUSH,
-                                    null,
-                                    null
-                                )
-                            }, 1200)
+                                for (text in announcements) {
+                                    repeat(2) {
+                                        tts.speak(text, TextToSpeech.QUEUE_ADD, null, null)
+                                    }
+                                }
+                            }, 1500)
                         }
                     }
                 }
