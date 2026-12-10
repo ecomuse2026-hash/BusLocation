@@ -10,6 +10,7 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -53,6 +54,32 @@ class MainActivity : Activity() {
     private val scriptRegex = Regex("(?is)<script.*?</script>")
     private val styleRegex  = Regex("(?is)<style.*?</style>")
 
+    // TTS初期化（retryTextを渡すと、初期化完了後にその文を読み上げる）
+    private fun initTts(retryText: String? = null) {
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts.language = Locale.JAPAN
+                ttsReady = true
+                if (retryText != null) {
+                    tts.speak(retryText, TextToSpeech.QUEUE_ADD, null, null)
+                }
+            } else {
+                Toast.makeText(this, "TTS初期化失敗($status)", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // 読み上げ（失敗したらTTSを作り直して読み直す）
+    private fun speakText(text: String) {
+        val r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, null)
+        if (r != TextToSpeech.SUCCESS) {
+            Toast.makeText(this, "TTSエラー($r)：再初期化します", Toast.LENGTH_LONG).show()
+            ttsReady = false
+            try { tts.shutdown() } catch (e: Throwable) {}
+            initTts(text)
+        }
+    }
+
     // 行き先ごとの案内文（該当しない行き先はチャイムのみ）
     private fun announcementFor(destination: String): String? = when {
         destination.contains("市民病院") ->
@@ -86,12 +113,7 @@ class MainActivity : Activity() {
         webView.settings.domStorageEnabled = true
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
 
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts.language = Locale.JAPAN
-                ttsReady = true
-            }
-        }
+        initTts()
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -166,6 +188,7 @@ class MainActivity : Activity() {
                 val currentKeys = mutableSetOf<String>()
                 var chimeNeeded = false
                 val announcements = linkedSetOf<String>()
+                val unmatched = linkedSetOf<String>()
 
                 for (res in listOf(resultA, resultB)) {
                     val buses = res.optJSONArray("buses") ?: continue
@@ -194,7 +217,8 @@ class MainActivity : Activity() {
                             isWaiting || secondsUntil <= 60 -> {
                                 if (!pulsingKeys.contains(key)) {
                                     chimeNeeded = true
-                                    announcementFor(destination)?.let { announcements.add(it) }
+                                    val ann = announcementFor(destination)
+                                    if (ann != null) announcements.add(ann) else unmatched.add(destination)
                                 }
                                 pulsingKeys.add(key)
                             }
@@ -220,12 +244,21 @@ class MainActivity : Activity() {
                         webView.evaluateJavascript(
                             "window.playChime && window.playChime();", null
                         )
-                        if (ttsReady && announcements.isNotEmpty()) {
+                        if (unmatched.isNotEmpty()) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "案内文なし: " + unmatched.joinToString(" / "),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        if (announcements.isNotEmpty()) {
                             // チャイム（約1.4秒）が終わってから、各案内を2回ずつ読み上げ
                             handler.postDelayed({
-                                for (text in announcements) {
-                                    repeat(2) {
-                                        tts.speak(text, TextToSpeech.QUEUE_ADD, null, null)
+                                if (!ttsReady) {
+                                    Toast.makeText(this@MainActivity, "TTS未準備", Toast.LENGTH_LONG).show()
+                                } else {
+                                    for (text in announcements) {
+                                        repeat(2) { speakText(text) }
                                     }
                                 }
                             }, 1500)
