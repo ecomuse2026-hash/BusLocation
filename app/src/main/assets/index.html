@@ -38,6 +38,7 @@
   }
   .quad {
     background: #1e293b; border-radius: 1vw;
+    border: 0.2vw solid #ffffff;
     padding: 1.2vh 1.5vw;
     display: -webkit-flex; display: flex;
     -webkit-flex-direction: column; flex-direction: column;
@@ -69,10 +70,8 @@
   .bus-row.last { border-bottom: none; }
   .bus-row.empty-row { border-bottom: 1px solid #1e293b; }
   .bus-row.last.empty-row { border-bottom: none; }
-  .bus-row.first .bus-time { font-size: 6.0vw; font-weight: bold; white-space: nowrap; }
-  .bus-row.first .bus-status { font-size: 3.8vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
-  .bus-row.second .bus-time { font-size: 5.0vw; font-weight: bold; white-space: nowrap; }
-  .bus-row.second .bus-status { font-size: 3.2vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
+  .bus-time { font-size: 6.0vw; font-weight: bold; white-space: nowrap; }
+  .bus-status { font-size: 3.0vw; color: #94a3b8; text-align: right; -webkit-flex: 1 1 auto; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.5vw; }
   .highlight { color: #facc15 !important; font-weight: bold !important; }
   .departed  { color: #475569 !important; }
   .msg-row {
@@ -137,6 +136,11 @@ var MAX_ROWS = 2;
 var ARRIVAL_KEYWORDS = ["到着", "只今"];
 var NEAR_STOP_THRESHOLD = 0;
 var ROW_CLASSES = ["first", "second"];
+
+// 状態文字の自動フィット設定（単位 vw）
+var STATUS_BASE_VW = 3.0;   // 基準サイズ（収まる場合はこのまま）
+var STATUS_MIN_VW  = 2.2;   // 最小サイズ（これ以下は「…」で省略）
+var STATUS_STEP_VW = 0.1;   // 縮める刻み
 
 var audioCtx = null;
 function getAudioContext() {
@@ -204,6 +208,21 @@ function nowHHMM() {
   var h = c.getHours(), m = c.getMinutes();
   return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
 }
+
+// 状態文字のフィット：基準サイズで収まらない行だけ、最小サイズまで縮める
+function fitStatuses() {
+  var els = document.querySelectorAll(".bus-status");
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    var size = STATUS_BASE_VW;
+    el.style.fontSize = size + "vw";
+    while (el.scrollWidth > el.clientWidth && size > STATUS_MIN_VW) {
+      size = Math.round((size - STATUS_STEP_VW) * 10) / 10;
+      el.style.fontSize = size + "vw";
+    }
+  }
+}
+window.addEventListener("resize", fitStatuses);
 
 function render(stopsData) {
   var srcMap = {};
@@ -329,7 +348,7 @@ function render(stopsData) {
         statusEl.className = "bus-status"
           + (hl ? " highlight" : "")
           + (pulse ? " pulsing" : "");
-        statusEl.textContent = bus5.status || "";
+        statusEl.innerHTML = escapeHtml(bus5.status || "").replace(/(\(|（)/, "<br>$1");
 
         row.appendChild(timeEl);
         row.appendChild(statusEl);
@@ -349,6 +368,7 @@ function render(stopsData) {
     grid.appendChild(quad);
   }
 
+  fitStatuses();
   updateArrivalScreen(arrivingBus, arrivingLabel);
 }
 
