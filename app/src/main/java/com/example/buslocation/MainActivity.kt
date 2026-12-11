@@ -10,7 +10,6 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -58,13 +57,17 @@ class MainActivity : Activity() {
     private fun initTts(retryText: String? = null) {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts.language = Locale.JAPAN
-                ttsReady = true
-                if (retryText != null) {
-                    tts.speak(retryText, TextToSpeech.QUEUE_ADD, null, null)
+                val lr = tts.setLanguage(Locale.JAPAN)
+                if (lr == TextToSpeech.LANG_MISSING_DATA || lr == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Log.w("BusLocation", "TTS: Japanese not available ($lr)")
+                } else {
+                    ttsReady = true
+                    if (retryText != null) {
+                        tts.speak(retryText, TextToSpeech.QUEUE_ADD, null, null)
+                    }
                 }
             } else {
-                Toast.makeText(this, "TTS初期化失敗($status)", Toast.LENGTH_LONG).show()
+                Log.w("BusLocation", "TTS init failed ($status)")
             }
         }
     }
@@ -73,7 +76,7 @@ class MainActivity : Activity() {
     private fun speakText(text: String) {
         val r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, null)
         if (r != TextToSpeech.SUCCESS) {
-            Toast.makeText(this, "TTSエラー($r)：再初期化します", Toast.LENGTH_LONG).show()
+            Log.w("BusLocation", "TTS speak error ($r), re-init")
             ttsReady = false
             try { tts.shutdown() } catch (e: Throwable) {}
             initTts(text)
@@ -188,7 +191,6 @@ class MainActivity : Activity() {
                 val currentKeys = mutableSetOf<String>()
                 var chimeNeeded = false
                 val announcements = linkedSetOf<String>()
-                val unmatched = linkedSetOf<String>()
 
                 for (res in listOf(resultA, resultB)) {
                     val buses = res.optJSONArray("buses") ?: continue
@@ -217,8 +219,7 @@ class MainActivity : Activity() {
                             isWaiting || secondsUntil <= 60 -> {
                                 if (!pulsingKeys.contains(key)) {
                                     chimeNeeded = true
-                                    val ann = announcementFor(destination)
-                                    if (ann != null) announcements.add(ann) else unmatched.add(destination)
+                                    announcementFor(destination)?.let { announcements.add(it) }
                                 }
                                 pulsingKeys.add(key)
                             }
@@ -244,22 +245,11 @@ class MainActivity : Activity() {
                         webView.evaluateJavascript(
                             "window.playChime && window.playChime();", null
                         )
-                        if (unmatched.isNotEmpty()) {
-                            Toast.makeText(
-                                this@MainActivity,
-                                "案内文なし: " + unmatched.joinToString(" / "),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        if (announcements.isNotEmpty()) {
+                        if (ttsReady && announcements.isNotEmpty()) {
                             // チャイム（約1.4秒）が終わってから、各案内を2回ずつ読み上げ
                             handler.postDelayed({
-                                if (!ttsReady) {
-                                    Toast.makeText(this@MainActivity, "TTS未準備", Toast.LENGTH_LONG).show()
-                                } else {
-                                    for (text in announcements) {
-                                        repeat(2) { speakText(text) }
-                                    }
+                                for (text in announcements) {
+                                    repeat(2) { speakText(text) }
                                 }
                             }, 1500)
                         }
