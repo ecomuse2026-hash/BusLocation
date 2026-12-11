@@ -142,6 +142,9 @@ var STATUS_BASE_VW = 3.0;   // 基準サイズ（収まる場合はこのまま�
 var STATUS_MIN_VW  = 2.2;   // 最小サイズ（これ以下は「…」で省略）
 var STATUS_STEP_VW = 0.1;   // 縮める刻み
 
+// この文字を含む状態は、何も表示しない（時刻のみ表示）
+var BLANK_STATUS_KEYWORDS = ["始発発車前"];
+
 var audioCtx = null;
 function getAudioContext() {
   if (!audioCtx) {
@@ -189,6 +192,13 @@ function isDeparted(status) {
 }
 function isWaiting(status) {
   return !!status && status.indexOf("発車待ち") !== -1;
+}
+function isBlankStatus(status) {
+  if (!status) return false;
+  for (var i = 0; i < BLANK_STATUS_KEYWORDS.length; i++) {
+    if (status.indexOf(BLANK_STATUS_KEYWORDS[i]) !== -1) return true;
+  }
+  return false;
 }
 function isArrivalStatus(status) {
   if (!status) return false;
@@ -348,7 +358,9 @@ function render(stopsData) {
         statusEl.className = "bus-status"
           + (hl ? " highlight" : "")
           + (pulse ? " pulsing" : "");
-        statusEl.innerHTML = escapeHtml(bus5.status || "").replace(/(\(|（)/, "<br>$1");
+        statusEl.innerHTML = isBlankStatus(bus5.status)
+          ? ""
+          : escapeHtml(bus5.status || "").replace(/(\(|（)/, "<br>$1");
 
         row.appendChild(timeEl);
         row.appendChild(statusEl);
