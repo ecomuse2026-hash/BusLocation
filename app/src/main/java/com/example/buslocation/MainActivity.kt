@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,7 +17,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
 import java.util.Calendar
-import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -39,9 +37,6 @@ class MainActivity : Activity() {
     @Volatile private var nextBusHHMM: String? = null
     private val pulsingKeys = mutableSetOf<String>()
 
-    private lateinit var tts: TextToSpeech
-    private var ttsReady = false
-
     private val busPattern: Pattern = Pattern.compile(
         "\u5b9a\u523b[\uff1a:]\\s*(\\d{2}:\\d{2})\\s*(.+?)\\s*\u7cfb\u7d71[\uff1a:]\\s*\\[([^\\]]+)\\]\\s*\u884c\u5148[\uff1a:]\\s*(.+?)(?=\u5b9a\u523b[\uff1a:]|\\z)",
         Pattern.DOTALL
@@ -52,49 +47,6 @@ class MainActivity : Activity() {
     private val tagPattern: Pattern = Pattern.compile("<[^>]*>")
     private val scriptRegex = Regex("(?is)<script.*?</script>")
     private val styleRegex  = Regex("(?is)<style.*?</style>")
-
-    // TTS初期化（retryTextを渡すと、初期化完了後にその文を読み上げる）
-    private fun initTts(retryText: String? = null) {
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val lr = tts.setLanguage(Locale.JAPAN)
-                if (lr == TextToSpeech.LANG_MISSING_DATA || lr == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    Log.w("BusLocation", "TTS: Japanese not available ($lr)")
-                } else {
-                    ttsReady = true
-                    if (retryText != null) {
-                        tts.speak(retryText, TextToSpeech.QUEUE_ADD, null, null)
-                    }
-                }
-            } else {
-                Log.w("BusLocation", "TTS init failed ($status)")
-            }
-        }
-    }
-
-    // 読み上げ（失敗したらTTSを作り直して読み直す）
-    private fun speakText(text: String) {
-        val r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, null)
-        if (r != TextToSpeech.SUCCESS) {
-            Log.w("BusLocation", "TTS speak error ($r), re-init")
-            ttsReady = false
-            try { tts.shutdown() } catch (e: Throwable) {}
-            initTts(text)
-        }
-    }
-
-    // 行き先ごとの案内文（該当しない行き先はチャイムのみ）
-    private fun announcementFor(destination: String): String? = when {
-        destination.contains("市民病院") ->
-            "まもなく、市民病院行きの、発車時刻です。このバスは一宮駅にとまります。"
-        destination.contains("一宮駅") ->
-            "まもなく、一宮駅行きの、発車時刻です。"
-        destination.contains("木曽川庁舎") ->
-            "まもなく、木曽川庁舎行きの、発車時刻です。"
-        destination.contains("尾西庁舎") ->
-            "まもなく、びさい庁舎行きの、発車時刻です。"
-        else -> null
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,8 +68,6 @@ class MainActivity : Activity() {
         webView.settings.domStorageEnabled = true
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
 
-        initTts()
-
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -135,7 +85,6 @@ class MainActivity : Activity() {
         executor.shutdownNow()
         webView.stopLoading()
         webView.destroy()
-        tts.shutdown()
         super.onDestroy()
     }
 
@@ -190,7 +139,6 @@ class MainActivity : Activity() {
                 var minTime: String? = null
                 val currentKeys = mutableSetOf<String>()
                 var chimeNeeded = false
-                val announcements = linkedSetOf<String>()
 
                 for (res in listOf(resultA, resultB)) {
                     val buses = res.optJSONArray("buses") ?: continue
@@ -217,10 +165,7 @@ class MainActivity : Activity() {
                         when {
                             isDeparted -> pulsingKeys.remove(key)
                             isWaiting || secondsUntil <= 60 -> {
-                                if (!pulsingKeys.contains(key)) {
-                                    chimeNeeded = true
-                                    announcementFor(destination)?.let { announcements.add(it) }
-                                }
+                                if (!pulsingKeys.contains(key)) chimeNeeded = true
                                 pulsingKeys.add(key)
                             }
                         }
@@ -245,14 +190,6 @@ class MainActivity : Activity() {
                         webView.evaluateJavascript(
                             "window.playChime && window.playChime();", null
                         )
-                        if (ttsReady && announcements.isNotEmpty()) {
-                            // チャイム（約1.4秒）が終わってから、各案内を2回ずつ読み上げ
-                            handler.postDelayed({
-                                for (text in announcements) {
-                                    repeat(2) { speakText(text) }
-                                }
-                            }, 1500)
-                        }
                     }
                 }
             } catch (t: Throwable) {
